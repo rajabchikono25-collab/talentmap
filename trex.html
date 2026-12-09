@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TalentMap — Multi-City Job Discovery & Pipeline</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="trox.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- Top Navigation Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <a href="#" class="brand" id="brandHomeBtn">
+            <span class="brand-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M3 6.5L9 4L15 6.5L21 4V17.5L15 20L9 17.5L3 20V6.5Z"
+                  stroke="#38BDF8"
+                  stroke-width="1.8"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M9 4V17.5M15 6.5V20"
+                  stroke="#38BDF8"
+                  stroke-width="1.8"
+                />
+              </svg>
+            </span>
+            <span class="brand-name">TalentMap</span>
+          </a>
+
+          <nav class="nav-links" id="navTabs" aria-label="Primary">
+            <button type="button" class="nav-link active" data-tab="discover">
+              Discover
+            </button>
+            <button type="button" class="nav-link" data-tab="applications">
+              My Applications
+            </button>
+            <button type="button" class="nav-link" data-tab="saved">
+              Saved Jobs
+              <span class="nav-pill-count" id="savedNavCount">0</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="topbar-right">
+          <button
+            type="button"
+            class="sync-btn"
+            id="syncBtn"
+            title="Pull live jobs from Greenhouse & Lever"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+            <span>Sync ATS</span>
+          </button>
+
+          <button
+            type="button"
+            class="user-pill"
+            id="authTriggerBtn"
+            title="Account & Session"
+          >
+            <span class="avatar" id="userAvatar">CW</span>
+            <span class="user-name" id="userDisplayName">Caleb Wambua</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Search & Filter Toolbar -->
+      <section class="toolbar" aria-label="Job search and filters">
+        <div class="search-bar">
+          <div class="search-field">
+            <svg
+              class="field-icon"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20L16.5 16.5" />
+            </svg>
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="Search roles, companies, stack..."
+              aria-label="Search roles or companies"
+            />
+          </div>
+
+          <div class="search-divider"></div>
+
+          <div class="location-field" id="locationWrapper">
+            <svg
+              class="field-icon"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z" />
+              <circle cx="12" cy="11" r="2" />
+            </svg>
+
+            <input
+              id="locationInput"
+              type="text"
+              value="London, UK"
+              placeholder="City, country, or Remote..."
+              autocomplete="off"
+              role="combobox"
+              aria-expanded="false"
+              aria-controls="locationDropdown"
+              aria-autocomplete="list"
+              aria-label="Location"
+            />
+
+            <button
+              type="button"
+              id="clearLocationBtn"
+              class="location-clear-btn"
+              aria-label="Clear location"
+              title="Clear location"
+            >
+              ×
+            </button>
+
+            <ul
+              id="locationDropdown"
+              class="location-dropdown"
+              role="listbox"
+              aria-label="Location suggestions"
+            ></ul>
+          </div>
+        </div>
+
+        <div
+          class="filter-chips"
+          id="filterChips"
+          role="group"
+          aria-label="Job filters"
+        >
+          <button type="button" class="chip">Full-time</button>
+          <button type="button" class="chip">Hybrid</button>
+          <button type="button" class="chip">Remote</button>
+          <button type="button" class="chip">Frontend</button>
+          <button type="button" class="chip">Design</button>
+        </div>
+      </section>
+
+      <!-- Main Bento Grid -->
+      <main class="bento-grid">
+        <!-- Top Row -->
+        <section class="bento-row-top">
+          <!-- Explore Location Hubs Card -->
+          <article class="card map-card">
+            <div class="card-header">
+              <h2>Explore Location Hubs</h2>
+              <span class="header-hint" id="activeLocationTag">London, UK</span>
+            </div>
+
+            <div class="map-viewport" id="mapViewport">
+              <svg
+                class="map-svg"
+                viewBox="0 0 800 380"
+                preserveAspectRatio="xMidYMid slice"
+                aria-hidden="true"
+              >
+                <defs>
+                  <radialGradient id="radarGlow" cx="50%" cy="50%" r="50%">
+                    <stop
+                      offset="0%"
+                      stop-color="#38BDF8"
+                      stop-opacity="0.28"
+                    />
+                    <stop
+                      offset="70%"
+                      stop-color="#38BDF8"
+                      stop-opacity="0.10"
+                    />
+                    <stop
+                      offset="100%"
+                      stop-color="#38BDF8"
+                      stop-opacity="0.0"
+                    />
+                  </radialGradient>
+                </defs>
+
+                <!-- Stylized Vector Road & Grid Network -->
+                <g
+                  stroke="rgba(255,255,255,0.06)"
+                  stroke-width="1.5"
+                  fill="none"
+                >
+                  <path d="M0 90 Q 220 120, 410 70 T 800 110" />
+                  <path d="M0 240 Q 280 210, 490 260 T 800 220" />
+                  <path d="M160 0 Q 190 180, 140 380" />
+                  <path d="M360 0 Q 330 190, 390 380" />
+                  <path d="M560 0 Q 590 190, 530 380" />
+                  <circle cx="400" cy="190" r="115" stroke-dasharray="4 4" />
+                </g>
+
+                <!-- Waterway Contour -->
+                <path
+                  d="M-20 260 C 140 270, 210 190, 340 195 C 470 200, 510 275, 650 250 C 720 238, 770 260, 820 270"
+                  stroke="#0B192C"
+                  stroke-width="22"
+                  fill="none"
+                  stroke-linecap="round"
+                />
+
+                <!-- Dynamic Search Radius Radar Circle -->
+                <circle
+                  id="radarCircle"
+                  cx="400"
+                  cy="190"
+                  r="144"
+                  fill="url(#radarGlow)"
+                  stroke="rgba(56, 189, 248, 0.5)"
+                  stroke-width="1.5"
+                />
+              </svg>
+
+              <div id="districtsLayer"></div>
+              <span class="map-city-center" id="cityCenterLabel">London</span>
+              <div id="hubPinsLayer"></div>
+
+              <!-- Spatial Glassmorphic Controls -->
+              <div class="map-controls">
+                <div class="glass-control radius-control">
+                  <label for="radiusRange" id="radiusLabel">15 mi radius</label>
+                  <input
+                    id="radiusRange"
+                    type="range"
+                    min="5"
+                    max="50"
+                    value="15"
+                  />
+                </div>
+
+                <div class="glass-control commute-control">
+                  <span id="commuteLabel">Commute: &lt;44 mins</span>
+                  <div
+                    class="transit-icons"
+                    id="transitIcons"
+                    aria-label="Transit modes"
+                  >
+                    <button
+                      type="button"
+                      class="transit-badge active"
+                      data-mode="rail"
+                      title="Rail"
+                    >
+                      🚆
+                    </button>
+                    <button
+                      type="button"
+                      class="transit-badge"
+                      data-mode="metro"
+                      title="Metro / Tube"
+                    >
+                      🚇
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Job Discover Feed Card -->
+          <article class="card feed-card">
+            <div class="card-header">
+              <h2 id="feedTitle">Job Discover Feed</h2>
+              <span class="header-hint" id="feedCountBadge">0 roles</span>
+            </div>
+
+            <div class="job-list" id="jobList"></div>
+          </article>
+        </section>
+
+        <!-- Bottom Row -->
+        <section class="bento-row-bottom">
+          <!-- Application Pipeline Card -->
+          <article class="card pipeline-card">
+            <div class="card-header">
+              <h2>Application Pipeline</h2>
+              <span class="header-hint">Live totals</span>
+            </div>
+
+            <div class="pipeline-grid">
+              <div class="pipeline-tile">
+                <span class="pipeline-label">Applied</span>
+                <span class="pipeline-count" id="appliedCount">(0)</span>
+              </div>
+
+              <div class="pipeline-tile glow-emerald">
+                <span class="pipeline-label">Interviewing</span>
+                <span class="pipeline-count" id="interviewingCount">(0)</span>
+              </div>
+
+              <div class="pipeline-tile glow-amber">
+                <span class="pipeline-label">Offer Received</span>
+                <span class="pipeline-count" id="offerCount">(0)</span>
+              </div>
+
+              <div class="pipeline-tile muted">
+                <span class="pipeline-label">Unsuccessful</span>
+                <span class="pipeline-count" id="unsuccessfulCount">(0)</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Weekly Applications Sparkline Card -->
+          <article class="card chart-card">
+            <div class="card-header">
+              <h2>Weekly Applications</h2>
+              <span class="header-hint">8-wk velocity</span>
+            </div>
+
+            <div class="chart-container">
+              <svg
+                viewBox="0 0 300 130"
+                class="sparkline-svg"
+                aria-label="Weekly applications trend chart"
+              >
+                <defs>
+                  <linearGradient
+                    id="primaryWave"
+                    x1="0%"
+                    y1="0%"
+                    x2="100%"
+                    y2="0%"
+                  >
+                    <stop offset="0%" stop-color="#38BDF8" />
+                    <stop offset="55%" stop-color="#34D399" />
+                    <stop offset="100%" stop-color="#818CF8" />
+                  </linearGradient>
+                  <linearGradient
+                    id="waveFill"
+                    x1="0%"
+                    y1="0%"
+                    x2="0%"
+                    y2="100%"
+                  >
+                    <stop
+                      offset="0%"
+                      stop-color="#34D399"
+                      stop-opacity="0.24"
+                    />
+                    <stop offset="100%" stop-color="#34D399" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+
+                <path id="areaSparkPath" d="" fill="url(#waveFill)" />
+                <path
+                  id="secondarySparkPath"
+                  d="M 12 108 L 52 96 L 92 102 L 132 82 L 172 88 L 212 68 L 252 76 L 288 58"
+                  fill="none"
+                  stroke="#6366F1"
+                  stroke-width="2"
+                  stroke-opacity="0.55"
+                  stroke-linecap="round"
+                />
+                <path
+                  id="primarySparkPath"
+                  d=""
+                  fill="none"
+                  stroke="url(#primaryWave)"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+          </article>
+
+          <!-- Application Tracker Feed Card -->
+          <article class="card tracker-card">
+            <div class="card-header">
+              <h2>Application Tracker Feed</h2>
+              <span class="header-hint">Recent milestones</span>
+            </div>
+
+            <ul class="timeline" id="trackerTimeline"></ul>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <!-- Authentication Modal -->
+    <div
+      class="modal-backdrop"
+      id="authModal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="authTitle"
+    >
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h3 id="authTitle">Sign in to TalentMap</h3>
+            <p class="modal-sub" id="authSubtitle">
+              Sync your private job pipeline across devices.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="icon-btn"
+            id="closeAuthModal"
+            aria-label="Close modal"
+          >
+            ×
+          </button>
+        </div>
+
+        <form id="authForm" class="auth-form">
+          <div class="form-group hidden" id="nameFieldGroup">
+            <label for="authName">Full Name</label>
+            <input id="authName" type="text" placeholder="Caleb Wambua" />
+          </div>
+
+          <div class="form-group">
+            <label for="authEmail">Email Address</label>
+            <input
+              id="authEmail"
+              type="email"
+              required
+              placeholder="caleb@talentmap.dev"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="authPassword">Password (min 8 chars)</label>
+            <input
+              id="authPassword"
+              type="password"
+              required
+              minlength="8"
+              placeholder="••••••••"
+            />
+          </div>
+
+          <p class="auth-error" id="authError" role="alert"></p>
+
+          <button type="submit" class="btn-primary-full" id="authSubmitBtn">
+            Sign In
+          </button>
+        </form>
+
+        <div class="modal-footer">
+          <button type="button" class="link-btn" id="toggleAuthModeBtn">
+            Need an account? Register
+          </button>
+          <button type="button" class="link-btn danger hidden" id="logoutBtn">
+            Sign Out (Use Demo)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Feedback Container -->
+    <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+    <script src="trix.js"></script>
+  </body>
+</html>
