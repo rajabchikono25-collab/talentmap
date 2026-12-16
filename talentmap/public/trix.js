@@ -1,3 +1,11 @@
+function safeGetStorage(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 const state = {
   tab: "discover", // "discover" | "applications" | "saved"
   query: "",
@@ -6,7 +14,7 @@ const state = {
   selectedHub: null,
   radius: 15,
   isRegisterMode: false,
-  user: JSON.parse(localStorage.getItem("talentmap_user") || "null"),
+  user: JSON.parse(safeGetStorage("talentmap_user") || "null"),
 };
 
 // DOM Elements
@@ -71,15 +79,396 @@ function showToast(message) {
   setTimeout(() => el.remove(), 3400);
 }
 
-// Authenticated Fetch Wrapper
+// In-memory Demo Seed Fallback (mirrors schema.sql when PostgreSQL or server is unavailable)
+const DEMO_STORE = (() => {
+  const cities = [
+    {
+      slug: "london",
+      name: "London",
+      country: "United Kingdom",
+      display_label: "London, UK",
+      label: "London, UK",
+      lat: 51.5074,
+      lng: -0.1278,
+      districts: [
+        { name: "Richmond", top: "32%", left: "10%" },
+        { name: "Shoreditch", top: "15%", left: "58%" },
+        { name: "Stratford", top: "18%", left: "74%" },
+      ],
+    },
+    {
+      slug: "nairobi",
+      name: "Nairobi",
+      country: "Kenya",
+      display_label: "Nairobi, Kenya",
+      label: "Nairobi, Kenya",
+      lat: -1.2864,
+      lng: 36.8172,
+      districts: [
+        { name: "Westlands", top: "24%", left: "34%" },
+        { name: "Kilimani", top: "56%", left: "28%" },
+        { name: "Upper Hill", top: "58%", left: "54%" },
+      ],
+    },
+    {
+      slug: "new-york",
+      name: "New York",
+      country: "United States",
+      display_label: "New York, USA",
+      label: "New York, USA",
+      lat: 40.7306,
+      lng: -73.9866,
+      districts: [
+        { name: "Midtown", top: "26%", left: "46%" },
+        { name: "SoHo", top: "54%", left: "42%" },
+        { name: "Brooklyn", top: "66%", left: "64%" },
+      ],
+    },
+    {
+      slug: "remote",
+      name: "Remote",
+      country: "Global",
+      display_label: "Remote • Global",
+      label: "Remote • Global",
+      lat: 20.0,
+      lng: 0.0,
+      districts: [
+        { name: "Americas", top: "42%", left: "24%" },
+        { name: "EMEA", top: "36%", left: "52%" },
+        { name: "APAC", top: "48%", left: "78%" },
+      ],
+    },
+  ];
+
+  const jobs = [
+    { id: 1, company: "Vercel", logoText: "▲", logoClass: "vercel-logo", title: "Staff Frontend Engineer", workMode: "Hybrid", category: "Frontend", salary: "£85k – £110k", location: "Hybrid • London, UK", city: "London", country: "United Kingdom", hub: "Shoreditch", lat: 51.5229, lng: -0.0777, applyUrl: "" },
+    { id: 2, company: "Linear", logoText: "◉", logoClass: "linear-logo", title: "UI / UX Engineer", workMode: "Remote", category: "Frontend", salary: "£90k – £120k", location: "Remote • Europe", city: "London", country: "United Kingdom", hub: "Central London", lat: 51.5154, lng: -0.1419, applyUrl: "" },
+    { id: 3, company: "Stripe", logoText: "S", logoClass: "stripe-logo", title: "Design Engineer", workMode: "On-site", category: "Design", salary: "£110k+", location: "On-site • London", city: "London", country: "United Kingdom", hub: "South Bank", lat: 51.5055, lng: -0.114, applyUrl: "" },
+    { id: 4, company: "Raycast", logoText: "⌘", logoClass: "vercel-logo", title: "Senior Web Engineer", workMode: "Full-time", category: "Frontend", salary: "£95k – £115k", location: "Hybrid • London, UK", city: "London", country: "United Kingdom", hub: "Stratford", lat: 51.543, lng: -0.0034, applyUrl: "" },
+    { id: 5, company: "Vercel", logoText: "▲", logoClass: "vercel-logo", title: "Design Systems Architect", workMode: "Hybrid", category: "Design", salary: "£105k – £130k", location: "Hybrid • London, UK", city: "London", country: "United Kingdom", hub: "Westminster", lat: 51.4975, lng: -0.1357, applyUrl: "" },
+    { id: 6, company: "Stripe", logoText: "S", logoClass: "stripe-logo", title: "Frontend Infrastructure Lead", workMode: "Full-time", category: "Frontend", salary: "£115k – £140k", location: "On-site • London", city: "London", country: "United Kingdom", hub: "Richmond", lat: 51.4613, lng: -0.3037, applyUrl: "" },
+    { id: 7, company: "Vercel", logoText: "▲", logoClass: "vercel-logo", title: "Senior Frontend Engineer", workMode: "Hybrid", category: "Frontend", salary: "$95k – $120k", location: "Hybrid • Nairobi, Kenya", city: "Nairobi", country: "Kenya", hub: "Westlands", lat: -1.2675, lng: 36.812, applyUrl: "" },
+    { id: 8, company: "Linear", logoText: "◉", logoClass: "linear-logo", title: "Product Design Engineer", workMode: "Remote", category: "Design", salary: "$90k – $115k", location: "Hybrid • Nairobi, Kenya", city: "Nairobi", country: "Kenya", hub: "Kilimani", lat: -1.2921, lng: 36.782, applyUrl: "" },
+    { id: 9, company: "Stripe", logoText: "S", logoClass: "stripe-logo", title: "Payments UI Architect", workMode: "Full-time", category: "Frontend", salary: "$105k – $130k", location: "On-site • Nairobi, Kenya", city: "Nairobi", country: "Kenya", hub: "Upper Hill", lat: -1.299, lng: 36.8165, applyUrl: "" },
+    { id: 10, company: "Vercel", logoText: "▲", logoClass: "vercel-logo", title: "Staff Design Systems Engineer", workMode: "Hybrid", category: "Design", salary: "$165k – $195k", location: "Hybrid • New York, USA", city: "New York", country: "United States", hub: "SoHo", lat: 40.7233, lng: -74.003, applyUrl: "" },
+    { id: 11, company: "Stripe", logoText: "S", logoClass: "stripe-logo", title: "Frontend Platform Lead", workMode: "On-site", category: "Frontend", salary: "$180k – $210k", location: "On-site • New York, USA", city: "New York", country: "United States", hub: "Midtown", lat: 40.7549, lng: -73.984, applyUrl: "" },
+    { id: 12, company: "Raycast", logoText: "⌘", logoClass: "vercel-logo", title: "Web Performance Engineer", workMode: "Hybrid", category: "Frontend", salary: "$155k – $185k", location: "Hybrid • New York, USA", city: "New York", country: "United States", hub: "Brooklyn", lat: 40.696, lng: -73.9933, applyUrl: "" },
+  ];
+
+  const savedIds = new Set([1, 7]);
+  const applications = new Map([
+    [2, { id: 1, jobId: 2, status: "applied" }],
+    [3, { id: 2, jobId: 3, status: "interviewing" }],
+    [10, { id: 3, jobId: 10, status: "offer" }],
+  ]);
+  let nextAppId = 4;
+
+  const events = [
+    { id: 1, company: "Stripe", badge: "S", logoClass: "stripe-logo", stage: "Technical Interview", dotClass: "cyan", date: "Dec 15" },
+    { id: 2, company: "Linear", badge: "◉", logoClass: "linear-logo", stage: "Portfolio Review", dotClass: "indigo", date: "Dec 14" },
+    { id: 3, company: "Vercel", badge: "▲", logoClass: "vercel-logo", stage: "Offer Extended", dotClass: "amber", date: "Dec 11" },
+  ];
+
+  const weekly = [
+    { label: "Oct 26", count: 1 },
+    { label: "Nov 02", count: 2 },
+    { label: "Nov 09", count: 1 },
+    { label: "Nov 16", count: 3 },
+    { label: "Nov 23", count: 2 },
+    { label: "Nov 30", count: 4 },
+    { label: "Dec 07", count: 3 },
+    { label: "Dec 14", count: 5 },
+  ];
+
+  function clampNum(v, lo, hi) {
+    return Math.min(hi, Math.max(lo, v));
+  }
+
+  function haversineMiles(lat1, lng1, lat2, lng2) {
+    const toRad = (d) => (d * Math.PI) / 180;
+    const cosVal =
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lng2 - lng1)) +
+      Math.sin(toRad(lat1)) * Math.sin(toRad(lat2));
+    return Math.round(3959 * Math.acos(clampNum(cosVal, -1, 1)) * 10) / 10;
+  }
+
+  function projectHub(hubLat, hubLng, anchorLat, anchorLng, radiusMiles) {
+    const maxSpan = Math.max(radiusMiles * 1.4, 18);
+    const dy = (hubLat - anchorLat) * 69.0;
+    const dx = (hubLng - anchorLng) * 69.0 * Math.cos((anchorLat * Math.PI) / 180);
+    return {
+      top: `${clampNum(50 - (dy / maxSpan) * 40, 16, 80).toFixed(1)}%`,
+      left: `${clampNum(50 + (dx / maxSpan) * 40, 14, 86).toFixed(1)}%`,
+    };
+  }
+
+  function resolveAnchor(raw = "London, UK") {
+    const cleaned = (raw || "London, UK").trim();
+    const token = cleaned.split(",")[0].trim().toLowerCase();
+    return (
+      cities.find(
+        (c) =>
+          c.name.toLowerCase() === token ||
+          c.display_label.toLowerCase().includes(cleaned.toLowerCase()) ||
+          c.slug === token,
+      ) || {
+        ...cities[0],
+        name: cleaned.split(",")[0].trim() || "London",
+        display_label: cleaned || "London, UK",
+      }
+    );
+  }
+
+  function makeResponse(data, status = 200) {
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      json: async () => data,
+    };
+  }
+
+  function handle(rawUrl, options = {}) {
+    const parsed = new URL(rawUrl, "http://localhost");
+    const path = parsed.pathname;
+    const method = (options.method || "GET").toUpperCase();
+
+    if (method === "GET" && path === "/api/locations") {
+      const q = (parsed.searchParams.get("q") || "").trim().toLowerCase();
+      const matched = cities.filter(
+        (c) =>
+          !q ||
+          c.name.toLowerCase().includes(q) ||
+          c.country.toLowerCase().includes(q) ||
+          c.label.toLowerCase().includes(q),
+      );
+      return makeResponse(matched);
+    }
+
+    if (method === "GET" && path === "/api/hubs") {
+      const radius = Number(parsed.searchParams.get("radius")) || 15;
+      const anchor = resolveAnchor(parsed.searchParams.get("location") || "London, UK");
+
+      if (anchor.slug === "remote") {
+        const presets = [
+          { top: "36%", left: "52%" },
+          { top: "44%", left: "26%" },
+          { top: "50%", left: "74%" },
+        ];
+        const byCountry = new Map();
+        jobs
+          .filter((j) => j.workMode === "Remote")
+          .forEach((j) => byCountry.set(j.country, (byCountry.get(j.country) || 0) + 1));
+        const hubs = Array.from(byCountry.entries()).map(([id, count], i) => ({
+          id,
+          jobs: count,
+          distance: 0,
+          ...presets[i % presets.length],
+          withinRadius: true,
+        }));
+        return makeResponse({ city: anchor, radius, hubs });
+      }
+
+      const grouped = new Map();
+      for (const j of jobs) {
+        const g = grouped.get(j.hub) || { count: 0, latSum: 0, lngSum: 0 };
+        g.count += 1;
+        g.latSum += j.lat;
+        g.lngSum += j.lng;
+        grouped.set(j.hub, g);
+      }
+
+      const hubs = [];
+      for (const [id, g] of grouped.entries()) {
+        const avgLat = g.latSum / g.count;
+        const avgLng = g.lngSum / g.count;
+        const distance = haversineMiles(anchor.lat, anchor.lng, avgLat, avgLng);
+        if (distance <= 100) {
+          const coords = projectHub(avgLat, avgLng, anchor.lat, anchor.lng, radius);
+          hubs.push({
+            id,
+            jobs: g.count,
+            distance,
+            top: coords.top,
+            left: coords.left,
+            withinRadius: distance <= radius,
+          });
+        }
+      }
+      hubs.sort((a, b) => a.distance - b.distance);
+      return makeResponse({ city: anchor, radius, hubs });
+    }
+
+    if (method === "GET" && path === "/api/jobs") {
+      const q = (parsed.searchParams.get("q") || "").trim().toLowerCase();
+      const loc = parsed.searchParams.get("location") || "London, UK";
+      const hub = (parsed.searchParams.get("hub") || "").trim();
+      const filters = (parsed.searchParams.get("filters") || "")
+        .split(",")
+        .map((f) => f.trim())
+        .filter(Boolean);
+      const radius = Number(parsed.searchParams.get("radius")) || 15;
+      const tab = parsed.searchParams.get("tab") || "discover";
+      const anchor = resolveAnchor(loc);
+
+      const list = jobs
+        .filter((j) => {
+          const app = applications.get(j.id);
+          const isSaved = savedIds.has(j.id);
+          if (tab === "saved" && !isSaved) return false;
+          if (tab === "applications" && !app) return false;
+
+          if (tab === "discover") {
+            if (anchor.slug === "remote") {
+              if (j.workMode !== "Remote") return false;
+            } else {
+              const dist = haversineMiles(anchor.lat, anchor.lng, j.lat, j.lng);
+              const matchesCity = j.city.toLowerCase() === anchor.name.toLowerCase();
+              if (dist > radius && !(matchesCity && radius >= 15)) return false;
+            }
+          }
+
+          if (hub && j.hub !== hub && j.country !== hub) return false;
+
+          if (q) {
+            const hay = `${j.title} ${j.company} ${j.category} ${j.hub}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+
+          if (filters.length > 0) {
+            if (!filters.includes(j.workMode) && !filters.includes(j.category)) {
+              return false;
+            }
+          }
+          return true;
+        })
+        .map((j) => {
+          const app = applications.get(j.id);
+          return {
+            ...j,
+            status: app ? app.status : "open",
+            applicationId: app ? app.id : null,
+            isSaved: savedIds.has(j.id),
+          };
+        });
+
+      return makeResponse(list);
+    }
+
+    if (method === "GET" && path === "/api/dashboard") {
+      const pipeline = { applied: 0, interviewing: 0, offer: 0, unsuccessful: 0 };
+      for (const app of applications.values()) {
+        if (pipeline[app.status] !== undefined) pipeline[app.status] += 1;
+      }
+      return makeResponse({
+        pipeline,
+        events: events.slice(0, 4),
+        weekly,
+        savedCount: savedIds.size,
+      });
+    }
+
+    const saveMatch = path.match(/^\/api\/saved\/(\d+)$/);
+    if (method === "POST" && saveMatch) {
+      const jobId = Number(saveMatch[1]);
+      if (savedIds.has(jobId)) {
+        savedIds.delete(jobId);
+        return makeResponse({ saved: false });
+      }
+      savedIds.add(jobId);
+      return makeResponse({ saved: true });
+    }
+
+    if (method === "POST" && path === "/api/applications") {
+      const body = JSON.parse(options.body || "{}");
+      const jobId = Number(body.jobId);
+      const job = jobs.find((j) => j.id === jobId);
+      if (!job) return makeResponse({ error: "Not found" }, 404);
+      if (!applications.has(jobId)) {
+        const rec = { id: nextAppId++, jobId, status: "applied" };
+        applications.set(jobId, rec);
+        events.unshift({
+          id: Date.now(),
+          company: job.company,
+          badge: job.logoText,
+          logoClass: job.logoClass,
+          stage: "Applied",
+          dotClass: "cyan",
+          date: "Today",
+        });
+        weekly[weekly.length - 1].count += 1;
+        return makeResponse(rec, 201);
+      }
+      return makeResponse({ error: "Already applied" }, 409);
+    }
+
+    const patchMatch = path.match(/^\/api\/applications\/(\d+)$/);
+    if (method === "PATCH" && patchMatch) {
+      const appId = Number(patchMatch[1]);
+      const body = JSON.parse(options.body || "{}");
+      for (const [jobId, rec] of applications.entries()) {
+        if (rec.id === appId) {
+          rec.status = body.status || rec.status;
+          const job = jobs.find((j) => j.id === jobId);
+          const stageLabels = {
+            applied: "Re-opened Application",
+            interviewing: "Interview Stage",
+            offer: "Offer Received",
+            unsuccessful: "Closed (Unsuccessful)",
+          };
+          const dots = {
+            applied: "cyan",
+            interviewing: "cyan",
+            offer: "amber",
+            unsuccessful: "muted",
+          };
+          if (job) {
+            events.unshift({
+              id: Date.now(),
+              company: job.company,
+              badge: job.logoText,
+              logoClass: job.logoClass,
+              stage: stageLabels[rec.status] || rec.status,
+              dotClass: dots[rec.status] || "cyan",
+              date: "Today",
+            });
+          }
+          return makeResponse(rec);
+        }
+      }
+      return makeResponse({ error: "Not found" }, 404);
+    }
+
+    if (method === "POST" && path === "/api/sync") {
+      return makeResponse({ synced: jobs.length });
+    }
+
+    return makeResponse({ error: "Not found" }, 404);
+  }
+
+  return { handle };
+})();
+
+// Authenticated Fetch Wrapper (seamlessly falls back to DEMO_STORE if DB/server returns 5xx or offline)
 async function apiFetch(url, options = {}) {
-  const token = localStorage.getItem("talentmap_token");
+  const token = safeGetStorage("talentmap_token");
   const headers = {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,
   };
-  return fetch(url, { ...options, headers });
+  try {
+    const res = await fetch(url, { ...options, headers });
+    const contentType = res.headers?.get?.("content-type") || "";
+    if (
+      res.status >= 500 ||
+      (res.status === 404 && !contentType.includes("application/json"))
+    ) {
+      return DEMO_STORE.handle(url, options);
+    }
+    return res;
+  } catch {
+    return DEMO_STORE.handle(url, options);
+  }
 }
 
 function syncUserBadge() {

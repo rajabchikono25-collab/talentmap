@@ -12,7 +12,53 @@
     />
     <link rel="stylesheet" href="trox.css" />
   </head>
-  <body>
+  <body class="gate-locked">
+    <!-- Welcome Entrance Gate -->
+    <div
+      id="entranceGate"
+      class="entrance-gate"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="welcomeHeading"
+    >
+      <canvas id="particleCanvas" class="particle-canvas"></canvas>
+      <div id="maroonVeil" class="maroon-veil"></div>
+
+      <div class="welcome-card" id="welcomeCard">
+        <div class="welcome-badge">
+          <span class="pulse-dot"></span>
+          <span>TALENTMAP PORTAL</span>
+        </div>
+        <h1 id="welcomeHeading">Discover Your Next Tech Hub</h1>
+        <p>
+          Explore live engineering &amp; design roles across global cities with
+          real-time commute radar.
+        </p>
+
+        <div class="welcome-actions">
+          <button type="button" id="btnContinue" class="btn-gate-continue">
+            Continue
+          </button>
+          <button type="button" id="btnLeave" class="btn-gate-leave">
+            Leave
+          </button>
+        </div>
+      </div>
+
+      <div class="snow-prompt hidden" id="snowPrompt">
+        <span class="snow-spark">❄</span>
+        <span>Press any glowing flake to enter the site</span>
+      </div>
+
+      <div class="departed-message hidden" id="departedMessage">
+        <h2>You have left TalentMap</h2>
+        <p>Your session was closed safely.</p>
+        <button type="button" id="btnReenter" class="btn-gate-reenter">
+          Return to Gate
+        </button>
+      </div>
+    </div>
+
     <div class="app-shell">
       <!-- Top Navigation Bar -->
       <header class="topbar">
