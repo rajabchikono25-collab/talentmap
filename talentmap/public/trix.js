@@ -448,16 +448,39 @@ const DEMO_STORE = (() => {
   return { handle };
 })();
 
-// Authenticated Fetch Wrapper (seamlessly falls back to DEMO_STORE if DB/server returns 5xx or offline)
+// D1 Read Replication Session Bookmark Tracker
+const D1_BOOKMARK_KEY = "talentmap_d1_bookmark";
+let d1SessionBookmark = (() => {
+  try {
+    return sessionStorage.getItem(D1_BOOKMARK_KEY) || "";
+  } catch {
+    return "";
+  }
+})();
+
+function saveD1Bookmark(res) {
+  const next = res?.headers?.get?.("x-d1-bookmark");
+  if (!next) return;
+  d1SessionBookmark = next;
+  try {
+    sessionStorage.setItem(D1_BOOKMARK_KEY, next);
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
+// Authenticated Fetch Wrapper (propagates D1 Sessions API bookmark; falls back to DEMO_STORE if offline/5xx)
 async function apiFetch(url, options = {}) {
   const token = safeGetStorage("talentmap_token");
   const headers = {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(d1SessionBookmark ? { "x-d1-bookmark": d1SessionBookmark } : {}),
     ...options.headers,
   };
   try {
     const res = await fetch(url, { ...options, headers });
+    saveD1Bookmark(res);
     const contentType = res.headers?.get?.("content-type") || "";
     if (
       res.status >= 500 ||
@@ -1010,9 +1033,13 @@ authForm.addEventListener("submit", async (e) => {
 
   const res = await fetch(endpoint, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(d1SessionBookmark ? { "x-d1-bookmark": d1SessionBookmark } : {}),
+    },
     body: JSON.stringify(payload),
   });
+  saveD1Bookmark(res);
 
   const data = await res.json();
   if (!res.ok) {
